@@ -1,0 +1,22 @@
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# ansible
+infra/ansible/inventory.yml
+infra/ansible/.k3s-token
+kubeconfig*
+
+# python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+.env
+.DS_Store
