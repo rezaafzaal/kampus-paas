@@ -71,6 +71,8 @@ jobs:
         with:
           enable-cache: false
       - run: uvx --with pyyaml pytest -v tests/test_chart.py
+      - name: Image API di values.yaml ada dan bisa di-pull tanpa login
+        run: docker manifest inspect "$(yq .api.image cluster/platform/values.yaml)" > /dev/null
 
   api:
     runs-on: ubuntu-latest

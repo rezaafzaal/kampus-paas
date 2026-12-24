@@ -24,7 +24,8 @@ domain: apps.localhost
 appURL: ""
 
 api:
-  image: ghcr.io/rezaafzaal/kampus-api:main
+  # Digest-nya dari ringkasan workflow image.yml
+  image: ghcr.io/rezaafzaal/kampus-api@sha256:d63b8d6e2087f1064d74a92d5eb27704d74b42947f929e278571dd910232b5fd
   # Deploy cuma diterima dari workflow ini
   workflow: rezaafzaal/kampus-paas/.github/workflows/deploy.yml@refs/heads/main
   maxApps: 3

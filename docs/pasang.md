@@ -74,6 +74,10 @@ kampus user add budi
 
 Kirim token yang muncul ke orangnya. Token cuma tampil sekali.
 
+## Memperbarui API
+
+Workflow `image` membuat image baru tiap ada perubahan di `api/`. Digest-nya ada di ringkasan workflow. Salin ke `api.image` di `cluster/platform/values.yaml`, lalu push.
+
 ## Mematikan
 
 ```bash
