@@ -7,3 +7,7 @@ certManager:
 tls:
   issuer: selfsigned # atau letsencrypt
   email: ""
+
+# Registry yang boleh dipakai aplikasi mahasiswa
+imageRegistries:
+  - ghcr.io
