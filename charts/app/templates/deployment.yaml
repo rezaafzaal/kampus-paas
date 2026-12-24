@@ -23,6 +23,15 @@ spec:
       labels:
         {{- include "app.labels" . | nindent 8 }}
     spec:
+      {{- if gt (int .Values.replicas) 1 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "app.selector" . | nindent 14 }}
+      {{- end }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       # UID ditentukan di sini supaya image yang jalan sebagai root
@@ -53,6 +62,11 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+          # Kasih waktu Traefik berhenti kirim request sebelum pod mati
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: {{ $plan.cpu }}m
