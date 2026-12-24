@@ -1,0 +1,174 @@
+{{- $host := printf "api.%s" .Values.domain }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kampus-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kampus-api
+  namespace: kampus-system
+---
+# API cuma boleh baca status Application. Tidak ada hak tulis ke cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kampus-api
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kampus-api
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kampus-api
+subjects:
+  - kind: ServiceAccount
+    name: kampus-api
+    namespace: kampus-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kampus-api
+  namespace: kampus-system
+  labels:
+    app.kubernetes.io/name: kampus-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # Satu saja, supaya yang nulis ke repo tenants cuma satu
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kampus-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kampus-api
+    spec:
+      serviceAccountName: kampus-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: {{ .Values.api.image }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: KAMPUS_APP_URL
+              value: {{ .Values.appURL | default (printf "https://{name}.%s" .Values.domain) | quote }}
+            - name: KAMPUS_TENANTS_URL
+              value: {{ .Values.tenants.repoURL | quote }}
+            - name: KAMPUS_TENANTS_WEB_URL
+              value: {{ .Values.tenants.webURL | quote }}
+            - name: KAMPUS_TENANTS_BRANCH
+              value: {{ .Values.tenants.revision | quote }}
+            - name: KAMPUS_DATA_DIR
+              value: /data/tenants
+            - name: KAMPUS_DEPLOY_WORKFLOW
+              value: {{ .Values.api.workflow | quote }}
+            - name: KAMPUS_MAX_APPS
+              value: {{ .Values.api.maxApps | quote }}
+            - name: KAMPUS_REGISTRY
+              value: {{ first .Values.imageRegistries | quote }}
+            - name: KAMPUS_ARGOCD_WEBHOOKS
+              value: '["http://argocd-applicationset-controller.argocd.svc:7000/api/webhook","http://argocd-server.argocd.svc/api/webhook"]'
+          envFrom:
+            # KAMPUS_ADMIN_TOKEN_SHA256, KAMPUS_TENANTS_AUTH, GIT_SSH_COMMAND
+            - secretRef:
+                name: kampus-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: ssh
+              mountPath: /ssh
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: ssh
+          secret:
+            secretName: kampus-tenants-ssh
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kampus-api
+  namespace: kampus-system
+spec:
+  selector:
+    app.kubernetes.io/name: kampus-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kampus-api
+  namespace: kampus-system
+  annotations:
+    cert-manager.io/cluster-issuer: kampus
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kampus-api
+                port:
+                  name: http
+  tls:
+    - hosts: [{{ $host }}]
+      secretName: kampus-api-tls

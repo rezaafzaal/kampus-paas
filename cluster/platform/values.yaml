@@ -14,8 +14,17 @@ imageRegistries:
 
 # Repo berisi apps/<nama>/app.yaml, ditulis oleh API
 tenants:
-  repoURL: https://github.com/rezaafzaal/kampus-tenants
+  repoURL: git@github.com:rezaafzaal/kampus-tenants.git
+  webURL: https://github.com/rezaafzaal/kampus-tenants
   revision: main
 
 # Aplikasi mahasiswa ada di <nama>.<domain>
 domain: apps.localhost
+# Kosong = https://{name}.<domain>
+appURL: ""
+
+api:
+  image: ghcr.io/rezaafzaal/kampus-api:main
+  # Deploy cuma diterima dari workflow ini
+  workflow: rezaafzaal/kampus-paas/.github/workflows/deploy.yml@refs/heads/main
+  maxApps: 3

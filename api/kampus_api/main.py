@@ -74,7 +74,8 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
 
     def simpan(name: str, by: str, edit, tugas: BackgroundTasks) -> None:
         commit = store.change(by, edit)
-        tugas.add_task(argocd.kabari, settings.tenants_url, settings.tenants_branch, commit, [f"apps/{name}/app.yaml"])
+        url = settings.tenants_web_url or settings.tenants_url
+        tugas.add_task(argocd.kabari, url, settings.tenants_branch, commit, [f"apps/{name}/app.yaml"])
 
     # --- umum
 

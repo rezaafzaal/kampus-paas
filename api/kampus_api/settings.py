@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     tenants_url: str = ""
     tenants_branch: str = "main"
     tenants_auth: str = ""  # user:token, kosong kalau pakai SSH
+    tenants_web_url: str = ""  # alamat http repo-nya, buat dicocokkan Argo CD. Wajib kalau pakai SSH
     data_dir: Path = Path("/tmp/kampus-tenants")  # noqa: S108
 
     admin_token_sha256: str = ""

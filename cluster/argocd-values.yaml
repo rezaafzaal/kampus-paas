@@ -3,6 +3,8 @@ configs:
   params:
     # Argo CD tidak dibuka ke internet, aksesnya lewat port-forward
     server.insecure: true
+    # Simpan pesan error per resource di Application, dibaca API buat `kampus status`
+    controller.resource.health.persist: true
   cm:
     # Tanpa ini, sync-wave tidak menunggu Application lain sampai Healthy
     resource.customizations.health.argoproj.io_Application: |
