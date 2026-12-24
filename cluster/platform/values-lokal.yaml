@@ -1,0 +1,13 @@
+# Dipakai scripts/lokal.sh
+repoURL: http://gitea.gitea.svc:3000/kampus/kampus-paas.git
+
+tenants:
+  repoURL: http://gitea.gitea.svc:3000/kampus/tenants.git
+  webURL: http://gitea.gitea.svc:3000/kampus/tenants
+
+# *.127.0.0.1.sslip.io selalu mengarah ke laptop sendiri
+domain: 127.0.0.1.sslip.io
+appURL: https://{name}.127.0.0.1.sslip.io:8443
+
+api:
+  image: docker.io/library/kampus-api:lokal

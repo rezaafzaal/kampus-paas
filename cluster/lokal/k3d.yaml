@@ -1,0 +1,16 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: kampus
+image: docker.io/rancher/k3s:v1.37.4-k3s1 # samakan dengan infra/ansible/roles/k3s/defaults
+servers: 1
+agents: 1
+ports:
+  - port: 8080:80
+    nodeFilters: [loadbalancer]
+  - port: 8443:443
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: 180s
