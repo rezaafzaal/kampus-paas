@@ -1,0 +1,73 @@
+# Batas untuk aplikasi mahasiswa: cuma boleh bikin resource yang ada di daftar,
+# dan cuma di namespace app-*
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  sourceRepos:
+    - {{ .Values.repoURL }}
+    - {{ .Values.tenants.repoURL }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: app-*
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+  namespaceResourceWhitelist:
+    - { group: "", kind: Service }
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: LimitRange }
+    - { group: apps, kind: Deployment }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: policy, kind: PodDisruptionBudget }
+---
+# Satu file apps/<nama>/app.yaml jadi satu Application
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: {{ .Values.tenants.repoURL }}
+        revision: {{ .Values.tenants.revision }}
+        files:
+          - path: apps/*/app.yaml
+  template:
+    metadata:
+      name: 'app-{{ `{{ .name }}` }}'
+      labels:
+        kampus/owner: '{{ `{{ .owner }}` }}'
+      finalizers: [resources-finalizer.argocd.argoproj.io]
+    spec:
+      project: tenants
+      sources:
+        - repoURL: {{ .Values.repoURL }}
+          targetRevision: {{ .Values.revision }}
+          path: charts/app
+          helm:
+            valueFiles:
+              - '$tenants/apps/{{ `{{ .name }}` }}/app.yaml'
+            parameters:
+              - name: domain
+                value: {{ .Values.domain }}
+        - repoURL: {{ .Values.tenants.repoURL }}
+          targetRevision: {{ .Values.tenants.revision }}
+          ref: tenants
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'app-{{ `{{ .name }}` }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions: [ServerSideApply=true]
+        retry:
+          limit: 5

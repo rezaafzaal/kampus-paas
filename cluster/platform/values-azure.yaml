@@ -1,3 +1,5 @@
+domain: ganti.contoh.id
+
 tls:
   issuer: letsencrypt
   email: ganti@contoh.id

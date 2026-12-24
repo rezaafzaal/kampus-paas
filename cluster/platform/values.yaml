@@ -11,3 +11,11 @@ tls:
 # Registry yang boleh dipakai aplikasi mahasiswa
 imageRegistries:
   - ghcr.io
+
+# Repo berisi apps/<nama>/app.yaml, ditulis oleh API
+tenants:
+  repoURL: https://github.com/rezaafzaal/kampus-tenants
+  revision: main
+
+# Aplikasi mahasiswa ada di <nama>.<domain>
+domain: apps.localhost
