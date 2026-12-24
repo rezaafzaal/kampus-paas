@@ -22,3 +22,7 @@ plans:
     cpuLimit: 500
     memoryLimit: 512
     maxReplicas: 2
+
+# Bagian ini diisi ApplicationSet, sama untuk semua aplikasi
+domain: apps.localhost
+clusterIssuer: kampus
