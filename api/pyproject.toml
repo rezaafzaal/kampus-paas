@@ -5,7 +5,7 @@ description = "API KampusPaaS"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi",
-    "httpx",
+    "httpx2",
     "pydantic-settings",
     "pyjwt[crypto]",
     "pyyaml",
@@ -23,7 +23,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S"]
