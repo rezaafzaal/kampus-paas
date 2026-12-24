@@ -1,4 +1,5 @@
 import subprocess
+import sys
 
 import pytest
 import yaml
@@ -16,7 +17,8 @@ def test_harus_login(kampus):
 def test_login(kampus):
     r = kampus("login", "https://api.contoh.id/", input="kps_admin\n")
     assert "Masuk sebagai admin" in r.output
-    assert file_login().stat().st_mode & 0o077 == 0
+    if sys.platform != "win32":  # Windows tidak punya izin file ala Unix
+        assert file_login().stat().st_mode & 0o077 == 0
 
 
 def test_login_token_salah(kampus):
