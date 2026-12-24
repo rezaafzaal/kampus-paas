@@ -42,6 +42,8 @@ spec:
       - http01:
           ingress:
             ingressClassName: traefik
+            # defaultnya NodePort, ditolak kuota namespace aplikasi
+            serviceType: ClusterIP
   {{- else }}
   selfSigned: {}
   {{- end }}
