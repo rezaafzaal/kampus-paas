@@ -83,6 +83,11 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
     def healthz():
         return {"ok": True}
 
+    @api.get("/v1/info")
+    def info():
+        """Dipakai `kampus init` buat bikin file workflow."""
+        return {"workflow": settings.deploy_workflow, "audience": settings.oidc_audience}
+
     @api.get("/v1/me")
     def me(user: Login):
         return {"name": user.name, "admin": user.admin}
