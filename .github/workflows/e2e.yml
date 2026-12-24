@@ -71,6 +71,13 @@ jobs:
           uv tool install ./cli
           tests/e2e.sh
 
+      - name: Uji sertifikat
+        env:
+          API: https://api.127.0.0.1.sslip.io:8443
+          KAMPUS_INSECURE: "1"
+          IMAGE_V1: ${{ env.IMAGE }}@${{ steps.v1.outputs.digest }}
+        run: tests/acme.sh
+
       - name: Log
         if: always()
         run: |
