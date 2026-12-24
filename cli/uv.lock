@@ -310,6 +310,7 @@ dependencies = [
 dev = [
     { name = "kampus-api" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 
@@ -323,6 +324,7 @@ requires-dist = [
 dev = [
     { name = "kampus-api", editable = "../api" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 

@@ -9,7 +9,7 @@ dependencies = ["httpx2", "typer"]
 kampus = "kampus.cli:app"
 
 [dependency-groups]
-dev = ["pytest", "ruff", "kampus-api"]
+dev = ["pytest", "pyyaml", "ruff", "kampus-api"]
 
 [tool.uv.sources]
 kampus-api = { path = "../api", editable = true }

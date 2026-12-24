@@ -49,3 +49,16 @@ def kampus(server):
 def admin(kampus):
     assert kampus("login", "https://api.contoh.id", "--token", "kps_admin").exit_code == 0
     return kampus
+
+
+@pytest.fixture
+def repo_mahasiswa(tmp_path, monkeypatch):
+    folder = tmp_path / "Hello_Web"
+    folder.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=folder, check=True)
+    subprocess.run(
+        ["git", "config", "remote.origin.url", "https://github.com/budi/Hello_Web.git"], cwd=folder, check=True
+    )
+    (folder / "Dockerfile").write_text("FROM node:22-alpine\nEXPOSE 3000\n")
+    monkeypatch.chdir(folder)
+    return folder
