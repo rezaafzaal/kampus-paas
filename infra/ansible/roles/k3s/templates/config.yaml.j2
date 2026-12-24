@@ -1,0 +1,15 @@
+# Dibuat ansible, jangan diedit di server.
+node-name: {{ inventory_hostname }}
+node-ip: {{ private_ip }}
+token: "{{ k3s_token }}"
+tls-san:
+  - {{ public_ip }}
+secrets-encryption: true
+write-kubeconfig-mode: "0600"
+{% if groups['k3s'] | length > 1 %}
+{% if inventory_hostname == groups['k3s'][0] %}
+cluster-init: true
+{% else %}
+server: https://{{ hostvars[groups['k3s'][0]].private_ip }}:6443
+{% endif %}
+{% endif %}

@@ -1,0 +1,5 @@
+---
+k3s_version: v1.37.4+k3s1
+
+# Dibuat sekali, lalu disimpan di .k3s-token (tidak masuk git).
+k3s_token: "{{ lookup('ansible.builtin.password', playbook_dir + '/.k3s-token', length=48, chars=['ascii_letters', 'digits']) }}"

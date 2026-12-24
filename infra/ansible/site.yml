@@ -4,3 +4,17 @@
   become: true
   roles:
     - common
+
+- name: Pasang k3s di node pertama
+  hosts: k3s[0]
+  become: true
+  roles:
+    - k3s
+
+# Kalau barengan, etcd bisa rebutan jadi member.
+- name: Node lain gabung satu per satu
+  hosts: k3s[1:]
+  become: true
+  serial: 1
+  roles:
+    - k3s
