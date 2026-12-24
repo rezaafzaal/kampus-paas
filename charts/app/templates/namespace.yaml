@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-{{ .Values.name }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    kampus/tenant: "true"
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    # namespace harus ada duluan
+    argocd.argoproj.io/sync-wave: "-1"

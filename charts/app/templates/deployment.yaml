@@ -23,15 +23,32 @@ spec:
       labels:
         {{- include "app.labels" . | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # UID ditentukan di sini supaya image yang jalan sebagai root
+      # (atau USER-nya pakai nama) tetap bisa lolos Pod Security restricted.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: app
           image: {{ .Values.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - name: http
               containerPort: {{ .Values.port }}
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
+            - name: HOME
+              value: /tmp
             {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
               value: {{ $value | quote }}
