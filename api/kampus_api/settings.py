@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -6,3 +8,15 @@ class Settings(BaseSettings):
 
     # Alamat aplikasi, {name} diganti nama aplikasinya
     app_url: str = "https://{name}.apps.localhost"
+
+    tenants_url: str = ""
+    tenants_branch: str = "main"
+    tenants_auth: str = ""  # user:token, kosong kalau pakai SSH
+    data_dir: Path = Path("/tmp/kampus-tenants")  # noqa: S108
+
+    admin_token_sha256: str = ""
+    max_apps: int = 3
+
+    oidc_audience: str = "kampus-paas"
+    deploy_workflow: str = "rezaafzaal/kampus-paas/.github/workflows/deploy.yml@refs/heads/main"
+    registry: str = "ghcr.io"

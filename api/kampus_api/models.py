@@ -1,12 +1,15 @@
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 # Jadi subdomain, jangan sampai bentrok sama punya platform
 DIPAKAI_PLATFORM = {"admin", "api", "argocd", "docs", "grafana", "kampus", "status", "www"}
+
+# Jumlah replika maksimal per plan. Harus sama dengan charts/app/values.yaml
+PLANS = {"nano": 1, "small": 2}
 
 RAHASIA = re.compile(r"PASSW|SECRET|TOKEN|CREDENTIAL|PRIVATE|API_?KEY")
 URL_BERISI_PASSWORD = re.compile(r"://[^/\s:@]*:[^/\s@]+@")
@@ -63,6 +66,18 @@ class NewApp(Model):
     branch: Branch = "main"
     port: Port = 8080
     health_path: HealthPath = "/"
+
+
+class EditApp(Model):
+    port: Port | None = None
+    health_path: HealthPath | None = None
+    replicas: Annotated[int, Field(ge=1, le=max(PLANS.values()))] | None = None
+    plan: Literal[tuple(PLANS)] | None = None
+    env: dict[EnvName, EnvValue | None] = {}  # null = hapus
+
+
+class NewUser(Model):
+    name: UserName
 
 
 class App(NewApp):
