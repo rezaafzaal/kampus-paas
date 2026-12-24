@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -72,6 +72,10 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             "status": status and status.model_dump(),
         }
 
+    def simpan(name: str, by: str, edit, tugas: BackgroundTasks) -> None:
+        commit = store.change(by, edit)
+        tugas.add_task(argocd.kabari, settings.tenants_url, settings.tenants_branch, commit, [f"apps/{name}/app.yaml"])
+
     # --- umum
 
     @api.get("/healthz")
@@ -118,7 +122,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
         return [tampil(a, status[a.name]) for a in apps]
 
     @api.post("/v1/apps", status_code=201)
-    def buat(baru: NewApp, user: Login):
+    def buat(baru: NewApp, user: Login, tugas: BackgroundTasks):
         app = App(owner=user.name, **baru.model_dump())
 
         def edit():
@@ -130,7 +134,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             store.save_app(app)
             return f"{app.name}: daftar"
 
-        store.change(user.name, edit)
+        simpan(app.name, user.name, edit, tugas)
         return tampil(app)
 
     @api.get("/v1/apps/{name}")
@@ -149,7 +153,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
         return tampil(app, argocd.status([app])[name])
 
     @api.patch("/v1/apps/{name}")
-    def ubah(name: str, baru: EditApp, user: Login):
+    def ubah(name: str, baru: EditApp, user: Login, tugas: BackgroundTasks):
         if baru.plan and not user.admin:
             raise HTTPException(403, "ganti plan cuma bisa lewat admin")
         hasil = None
@@ -168,22 +172,22 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             store.save_app(hasil)
             return f"{name}: ubah setelan"
 
-        store.change(user.name, edit)
+        simpan(name, user.name, edit, tugas)
         return tampil(hasil)
 
     @api.delete("/v1/apps/{name}", status_code=204)
-    def hapus(name: str, user: Login):
+    def hapus(name: str, user: Login, tugas: BackgroundTasks):
         def edit():
             milik(name, user)
             store.delete_app(name)
             return f"{name}: hapus"
 
-        store.change(user.name, edit)
+        simpan(name, user.name, edit, tugas)
 
     # --- rilis
 
     @api.post("/v1/apps/{name}/deploys", status_code=202)
-    def deploy(name: str, baru: Deploy, token: Token):
+    def deploy(name: str, baru: Deploy, token: Token, tugas: BackgroundTasks):
         """Dipanggil workflow deploy.yml pakai token OIDC. Admin juga boleh."""
         store.refresh()
         user = cari_user(token, store.users(), settings.admin_token_sha256)
@@ -207,7 +211,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             store.save_app(app)
             return f"{name}: rilis v{rilis.number} ({baru.commit[:7]})"
 
-        store.change(user.name if user else "github-actions", edit)
+        simpan(name, user.name if user else "github-actions", edit, tugas)
         return {"release": rilis.number, "url": settings.app_url.format(name=name)}
 
     @api.get("/v1/apps/{name}/releases")
@@ -215,7 +219,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
         return [r.model_dump(mode="json", by_alias=True) for r in milik(name, user).releases]
 
     @api.post("/v1/apps/{name}/rollback", status_code=202)
-    def rollback(name: str, tujuan: Rollback, user: Login):
+    def rollback(name: str, tujuan: Rollback, user: Login, tugas: BackgroundTasks):
         rilis = None
 
         def edit():
@@ -231,7 +235,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             store.save_app(app)
             return f"{name}: rollback ke v{lama.number}, jadi v{rilis.number}"
 
-        store.change(user.name, edit)
+        simpan(name, user.name, edit, tugas)
         return {"release": rilis.number, "url": settings.app_url.format(name=name)}
 
     return api

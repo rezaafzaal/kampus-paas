@@ -61,8 +61,28 @@ def klien_dalam_cluster() -> httpx2.Client | None:
 
 
 class ArgoCD:
-    def __init__(self, kube: httpx2.Client | None):
+    def __init__(self, kube: httpx2.Client | None, webhooks: list[str] | None = None):
         self.kube = kube
+        self.webhooks = webhooks or []
+
+    def kabari(self, repo_url: str, branch: str, commit: str, files: list[str]) -> None:
+        """Kasih tahu Argo CD ada commit baru.
+
+        Defaultnya Argo CD ngecek Git tiap beberapa menit, kelamaan buat deploy.
+        Bentuk datanya meniru webhook push dari GitHub.
+        """
+        data = {
+            "ref": f"refs/heads/{branch}",
+            "after": commit,
+            "repository": {"html_url": repo_url.removesuffix(".git"), "default_branch": branch},
+            "commits": [{"id": commit, "added": [], "removed": [], "modified": files}],
+        }
+        for url in self.webhooks:
+            try:
+                httpx2.post(url, json=data, headers={"X-GitHub-Event": "push"}, timeout=5).raise_for_status()
+            except httpx2.HTTPError as e:
+                # Tidak fatal, Argo CD tetap ngecek sendiri nanti
+                log.warning("webhook %s gagal: %s", url, e)
 
     def status(self, apps: list[App]) -> dict[str, Status]:
         tidak_tahu = Status(state="tidak-diketahui", message="cluster tidak bisa dihubungi")

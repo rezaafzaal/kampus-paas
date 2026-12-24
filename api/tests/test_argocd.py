@@ -49,3 +49,20 @@ def test_ambil_dari_kubernetes():
 def test_cluster_mati():
     kube = httpx2.Client(base_url="https://k8s", transport=httpx2.MockTransport(lambda _: httpx2.Response(500)))
     assert ArgoCD(kube).status([HELLO])["hello"].state == "tidak-diketahui"
+
+
+def test_kabari_argocd(monkeypatch):
+    terkirim = []
+
+    def post(url, json, headers, timeout):
+        terkirim.append((url, json["ref"], json["repository"]["html_url"], headers["X-GitHub-Event"]))
+        return httpx2.Response(200, request=httpx2.Request("POST", url))
+
+    monkeypatch.setattr(httpx2, "post", post)
+    argo = ArgoCD(None, webhooks=["http://argocd/api/webhook"])
+    argo.kabari("https://github.com/x/tenants.git", "main", "abc", ["apps/hello/app.yaml"])
+    assert terkirim == [("http://argocd/api/webhook", "refs/heads/main", "https://github.com/x/tenants", "push")]
+
+
+def test_webhook_mati_tidak_bikin_deploy_gagal():
+    ArgoCD(None, webhooks=["http://127.0.0.1:1/"]).kabari("https://x", "main", "abc", [])

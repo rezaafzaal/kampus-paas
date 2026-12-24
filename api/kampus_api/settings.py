@@ -20,3 +20,6 @@ class Settings(BaseSettings):
     oidc_audience: str = "kampus-paas"
     deploy_workflow: str = "rezaafzaal/kampus-paas/.github/workflows/deploy.yml@refs/heads/main"
     registry: str = "ghcr.io"
+
+    # Dikabari tiap ada commit baru di repo tenants
+    argocd_webhooks: list[str] = []
