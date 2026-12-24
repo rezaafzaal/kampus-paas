@@ -1,0 +1,21 @@
+name: Deploy ke KampusPaaS
+description: Kirim image baru ke API, lalu tunggu sampai online
+inputs:
+  app:
+    description: Nama aplikasi
+    required: true
+  api:
+    description: Alamat API KampusPaaS
+    required: true
+  image:
+    description: Image lengkap dengan digest
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        API: ${{ inputs.api }}
+        IMAGE: ${{ inputs.image }}
+      run: '"$GITHUB_ACTION_PATH/deploy.sh"'
