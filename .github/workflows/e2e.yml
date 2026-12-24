@@ -1,0 +1,86 @@
+name: e2e
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "infra/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/hello
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Pasang k3d
+        run: |
+          curl -sSfL -o /tmp/k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          sudo install /tmp/k3d /usr/local/bin/k3d
+          k3d version
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: v1
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: examples/hello
+          push: true
+          tags: ${{ env.IMAGE }}:v1
+          build-args: VERSI=1
+      - id: v2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: examples/hello
+          push: true
+          tags: ${{ env.IMAGE }}:v2
+          build-args: VERSI=2
+
+      - name: Jalankan platform di k3d
+        # Yang men-deploy di sini workflow e2e ini, bukan deploy.yml
+        run: |
+          printf '\n  workflow: %s\n' "$GITHUB_WORKFLOW_REF" >> cluster/platform/values-lokal.yaml
+          scripts/lokal.sh
+
+      - name: Uji
+        env:
+          IMAGE_V1: ${{ env.IMAGE }}@${{ steps.v1.outputs.digest }}
+          IMAGE_V2: ${{ env.IMAGE }}@${{ steps.v2.outputs.digest }}
+        run: |
+          uv tool install ./cli
+          tests/e2e.sh
+
+      - name: Log
+        if: always()
+        run: |
+          kubectl -n kampus-system logs deploy/kampus-api --tail=200 | grep -v 'GET /v1/apps/hello' || true
+          kubectl -n argocd logs deploy/argocd-applicationset-controller --tail=100 || true
+          kubectl -n argocd logs deploy/argocd-server --tail=100 | grep -i -E 'push|webhook|refresh' || true
+
+      - name: Kalau gagal, lihat isi cluster
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n argocd get applications -o json | jq '.items[] | {name: .metadata.name, status: (.status | {sync: .sync.status, health, summary, conditions, op: .operationState.message})}'
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40
