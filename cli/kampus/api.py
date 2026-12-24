@@ -45,7 +45,7 @@ def pesan_error(r: httpx2.Response) -> str:
     except (ValueError, KeyError, TypeError):
         return f"API error {r.status_code}"
     if isinstance(detail, list):  # error validasi dari FastAPI
-        return "\n".join(f"{x['loc'][-1]}: {x['msg']}" for x in detail)
+        return "\n".join(f"{x['loc'][-1]}: {x['msg'].removeprefix('Value error, ')}" for x in detail)
     return detail
 
 

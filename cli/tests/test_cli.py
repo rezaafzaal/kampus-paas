@@ -79,3 +79,59 @@ def test_nama_repo_dari_remote(repo_mahasiswa, url):
 
 def test_usul_nama():
     assert usul_nama("budi/FP_Kelompok.3") == "fp-kelompok-3"
+
+
+def rilis(server, *huruf):
+    """Seolah-olah sudah deploy beberapa kali dari GitHub Actions."""
+    from datetime import UTC, datetime
+
+    def edit():
+        app = server.app("hello")
+        for h in huruf:
+            app.rilis("ghcr.io/budi/hello@sha256:" + h * 64, "c0ffee1", "github-actions", datetime.now(UTC))
+        server.save_app(app)
+        return "deploy"
+
+    server.change("t", edit)
+
+
+@pytest.fixture
+def hello(admin):
+    panggil("POST", "/v1/apps", json={"name": "hello", "repo": "budi/hello"})
+    return admin
+
+
+def test_rollback(hello, server):
+    rilis(server, "a", "b")
+    assert "v3" in hello("rollback", "hello").output
+    assert server.app("hello").image.endswith("a" * 64)
+    baris = hello("releases", "hello").output.splitlines()
+    assert [b.split()[0] for b in baris] == ["v3", "v2", "v1"]
+
+
+def test_env(hello, server):
+    hello("env", "set", "NODE_ENV=production", "API_URL=https://x.id/?a=b", "--app", "hello")
+    hello("env", "unset", "NODE_ENV", "--app", "hello")
+    assert hello("env", "list", "hello").output == "API_URL=https://x.id/?a=b\n"
+
+
+def test_env_rahasia(hello):
+    r = hello("env", "set", "DB_PASSWORD=123", "--app", "hello")
+    assert r.exit_code == 1
+    assert "rahasia" in r.output
+
+
+def test_destroy(hello, server):
+    assert hello("destroy", "hello", input="n\n").exit_code == 1
+    assert server.app("hello")
+    assert hello("destroy", "hello", "--yes").exit_code == 0
+    assert server.app("hello") is None
+
+
+def test_user_baru_bisa_login(admin):
+    token = admin("user", "add", "budi").output.strip()
+    assert "Masuk sebagai budi" in admin("login", "https://api.contoh.id", "--token", token).output
+
+
+def test_pesan_nama_ngawur(admin, repo_mahasiswa):
+    assert "diawali huruf" in admin("init", "--name", "3D").output

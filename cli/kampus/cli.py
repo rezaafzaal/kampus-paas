@@ -1,4 +1,5 @@
 import webbrowser
+from datetime import datetime
 
 import typer
 
@@ -6,6 +7,10 @@ from kampus import repo
 from kampus.api import baca_login, berhenti, client, panggil, pesan_error, simpan_login
 
 app = typer.Typer(help="Deploy aplikasi ke KampusPaaS.", no_args_is_help=True, add_completion=False)
+env = typer.Typer(help="Environment variable aplikasi.", no_args_is_help=True)
+user = typer.Typer(help="Atur pengguna (khusus admin).", no_args_is_help=True)
+app.add_typer(env, name="env")
+app.add_typer(user, name="user")
 
 WARNA = {"online": "green", "proses": "yellow", "gagal": "red"}
 
@@ -85,7 +90,72 @@ def status(nama: str = typer.Argument(None)):
     print(f"  plan   {a['plan']}, {a['replicas']} replika, port {a['port']}")
 
 
+@app.command()
+def releases(nama: str = typer.Argument(None)):
+    """Riwayat rilis."""
+    for r in panggil("GET", f"/v1/apps/{aplikasi_ini(nama)}/releases").json():
+        kapan = datetime.fromisoformat(r["at"]).astimezone().strftime("%d %b %H:%M")
+        print(f"v{r['number']:<4} {kapan}  {r['commit'][:7]:<8} {r['by']}")
+
+
+@app.command()
+def rollback(
+    nama: str = typer.Argument(None),
+    ke: int = typer.Option(None, "--to", help="Nomor rilis. Default: rilis sebelumnya"),
+):
+    """Balik ke rilis lama."""
+    nama = aplikasi_ini(nama)
+    r = panggil("POST", f"/v1/apps/{nama}/rollback", json={"to": ke}).json()
+    print(f"Rilis v{r['release']} dibuat pakai image lama. Cek: kampus status {nama}")
+
+
+@app.command()
+def destroy(nama: str, yakin: bool = typer.Option(False, "--yes", help="Lewati pertanyaan")):
+    """Hapus aplikasi beserta isinya."""
+    if not yakin:
+        typer.confirm(f"Hapus {nama}? Tidak bisa dibatalkan", abort=True)
+    panggil("DELETE", f"/v1/apps/{nama}")
+    print(f"{nama} dihapus")
+
+
 @app.command(name="open")
 def buka(nama: str = typer.Argument(None)):
     """Buka aplikasinya di browser."""
     webbrowser.open(panggil("GET", f"/v1/apps/{aplikasi_ini(nama)}").json()["url"])
+
+
+@env.command(name="list")
+def env_list(nama: str = typer.Argument(None)):
+    """Lihat env."""
+    for key, value in panggil("GET", f"/v1/apps/{aplikasi_ini(nama)}").json()["env"].items():
+        print(f"{key}={value}")
+
+
+@env.command(name="set")
+def env_set(pasangan: list[str] = typer.Argument(..., metavar="KEY=VALUE..."), nama: str = typer.Option(None, "--app")):
+    """Isi env, contoh: kampus env set NODE_ENV=production"""
+    isi = dict(p.split("=", 1) for p in pasangan if "=" in p)
+    if len(isi) != len(pasangan):
+        raise berhenti("Formatnya KEY=VALUE")
+    panggil("PATCH", f"/v1/apps/{aplikasi_ini(nama)}", json={"env": isi})
+    print("Tersimpan, aplikasi akan restart sendiri")
+
+
+@env.command(name="unset")
+def env_unset(keys: list[str], nama: str = typer.Option(None, "--app")):
+    """Hapus env."""
+    panggil("PATCH", f"/v1/apps/{aplikasi_ini(nama)}", json={"env": dict.fromkeys(keys)})
+    print("Tersimpan, aplikasi akan restart sendiri")
+
+
+@user.command(name="add")
+def user_add(nama: str):
+    """Tambah pengguna. Token-nya cuma ditampilkan sekali."""
+    print(panggil("POST", "/v1/users", json={"name": nama}).json()["token"])
+
+
+@user.command(name="remove")
+def user_remove(nama: str):
+    """Cabut akses pengguna. Aplikasinya tidak ikut terhapus."""
+    panggil("DELETE", f"/v1/users/{nama}")
+    print(f"Akses {nama} dicabut")
