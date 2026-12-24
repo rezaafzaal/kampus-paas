@@ -6,13 +6,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from kampus_api.argocd import ArgoCD, Status
 from kampus_api.auth import Ditolak, GitHubActions, buat_token, cari_user
 from kampus_api.models import PLANS, App, Deploy, EditApp, NewApp, NewUser, Rollback, User
 from kampus_api.settings import Settings
 from kampus_api.store import Store, StoreError
 
 
-def create_app(settings: Settings, store: Store, github: GitHubActions) -> FastAPI:
+def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: ArgoCD) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         store.refresh()
@@ -63,11 +64,12 @@ def create_app(settings: Settings, store: Store, github: GitHubActions) -> FastA
             raise HTTPException(403, f"{name} bukan aplikasimu")
         return app
 
-    def tampil(app: App) -> dict:
+    def tampil(app: App, status: Status | None = None) -> dict:
         data = app.model_dump(mode="json", by_alias=True, exclude={"releases", "repo_id"})
         return data | {
             "url": settings.app_url.format(name=app.name),
             "release": app.releases[0].number if app.releases else None,
+            "status": status and status.model_dump(),
         }
 
     # --- umum
@@ -111,7 +113,9 @@ def create_app(settings: Settings, store: Store, github: GitHubActions) -> FastA
     def daftar(user: Login, all: bool = False):
         if all and not user.admin:
             raise HTTPException(403, "khusus admin")
-        return [tampil(a) for a in store.apps() if all or a.owner == user.name]
+        apps = [a for a in store.apps() if all or a.owner == user.name]
+        status = argocd.status(apps)
+        return [tampil(a, status[a.name]) for a in apps]
 
     @api.post("/v1/apps", status_code=201)
     def buat(baru: NewApp, user: Login):
@@ -130,8 +134,19 @@ def create_app(settings: Settings, store: Store, github: GitHubActions) -> FastA
         return tampil(app)
 
     @api.get("/v1/apps/{name}")
-    def lihat(name: str, user: Login):
-        return tampil(milik(name, user))
+    def lihat(name: str, token: Token):
+        """Workflow deploy juga pakai ini buat nunggu aplikasinya online."""
+        store.refresh()
+        user = cari_user(token, store.users(), settings.admin_token_sha256)
+        if user:
+            app = milik(name, user)
+        elif token.startswith("kps_"):
+            raise HTTPException(401, "token salah atau sudah dicabut")
+        else:
+            claims = github.verify(token)
+            app = ambil(name)
+            github.cek_repo(claims, app)
+        return tampil(app, argocd.status([app])[name])
 
     @api.patch("/v1/apps/{name}")
     def ubah(name: str, baru: EditApp, user: Login):

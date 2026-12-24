@@ -4,6 +4,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from kampus_api.argocd import ArgoCD
 from kampus_api.auth import hash_token
 from kampus_api.main import create_app
 from kampus_api.models import PLANS
@@ -25,7 +26,7 @@ class Klien:
 @pytest.fixture
 def http(store, github):
     settings = Settings(admin_token_sha256=hash_token(ADMIN), app_url="https://{name}.contoh.id", max_apps=2)
-    with TestClient(create_app(settings, store, github)) as client:
+    with TestClient(create_app(settings, store, github, ArgoCD(kube=None))) as client:
         yield client
 
 
@@ -147,6 +148,11 @@ def test_deploy_dari_actions(hello, actions, budi, store):
     assert app.image == image("a")
     assert app.repo_id == 123
     assert budi("GET", "/v1/apps/hello").json()["release"] == 1
+
+
+def test_actions_bisa_lihat_status_aplikasinya_sendiri(hello, actions):
+    assert actions()("GET", "/v1/apps/hello").json()["status"]["state"] == "tidak-diketahui"
+    assert actions(repository="jahat/hello")("GET", "/v1/apps/hello").status_code == 403
 
 
 def test_deploy_ditolak(hello, actions, budi):
