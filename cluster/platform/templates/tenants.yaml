@@ -22,6 +22,10 @@ spec:
     - { group: networking.k8s.io, kind: Ingress }
     - { group: networking.k8s.io, kind: NetworkPolicy }
     - { group: policy, kind: PodDisruptionBudget }
+    # Tidak dibuat langsung, tapi kalau tidak didaftarkan Argo CD menyembunyikannya
+    # dan daftar image yang sedang jalan jadi kosong (dipakai `kampus status`)
+    - { group: apps, kind: ReplicaSet }
+    - { group: "", kind: Pod }
 ---
 # Satu file apps/<nama>/app.yaml jadi satu Application
 apiVersion: argoproj.io/v1alpha1
