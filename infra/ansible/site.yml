@@ -18,3 +18,20 @@
   serial: 1
   roles:
     - k3s
+
+- name: Ambil kubeconfig
+  hosts: k3s[0]
+  become: true
+  tasks:
+    - name: Baca kubeconfig dari server
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: kubeconfig_raw
+
+    - name: Simpan di laptop
+      ansible.builtin.copy:
+        content: "{{ kubeconfig_raw.content | b64decode | replace('127.0.0.1', public_ip) }}"
+        dest: "{{ playbook_dir }}/kubeconfig"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
