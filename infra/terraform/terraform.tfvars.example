@@ -4,3 +4,8 @@ subscription_id = "00000000-0000-0000-0000-000000000000"
 admin_cidr = "180.1.2.3/32"
 
 # location  = "southeastasia"
+# vm_size   = "Standard_B2als_v2"
+
+# 3 node = 6 vCPU, cek kuota dulu:
+#   az vm list-usage --location southeastasia -o table
+# node_count = 1

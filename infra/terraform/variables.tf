@@ -36,3 +36,20 @@ variable "ssh_public_key" {
   description = "Lokasi public key SSH"
   default     = "~/.ssh/id_ed25519.pub"
 }
+
+variable "node_count" {
+  type        = number
+  description = "Jumlah node. 1 untuk harian, 3 untuk uji node mati"
+  default     = 1
+
+  validation {
+    condition     = contains([1, 3, 5], var.node_count)
+    error_message = "etcd butuh jumlah ganjil: 1, 3, atau 5."
+  }
+}
+
+variable "vm_size" {
+  type        = string
+  description = "Ukuran VM. k3s server butuh minimal 2 vCPU dan 2 GB RAM"
+  default     = "Standard_B2als_v2"
+}
