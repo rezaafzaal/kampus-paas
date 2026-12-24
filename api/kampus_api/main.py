@@ -174,7 +174,7 @@ def create_app(settings: Settings, store: Store, github: GitHubActions, argocd: 
             try:
                 hasil = App(**data)
             except ValueError as e:
-                raise HTTPException(422, "; ".join(x["msg"] for x in e.errors())) from e
+                raise HTTPException(422, "; ".join(x["msg"].removeprefix("Value error, ") for x in e.errors())) from e
             store.save_app(hasil)
             return f"{name}: ubah setelan"
 

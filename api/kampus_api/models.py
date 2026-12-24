@@ -16,6 +16,8 @@ URL_BERISI_PASSWORD = re.compile(r"://[^/\s:@]*:[^/\s@]+@")
 
 
 def cek_nama(nama: str) -> str:
+    if not re.fullmatch(r"[a-z][a-z0-9-]{1,28}[a-z0-9]", nama):
+        raise ValueError("nama harus 3-30 karakter: huruf kecil, angka, atau strip, dan diawali huruf")
     if nama in DIPAKAI_PLATFORM:
         raise ValueError(f"nama '{nama}' dipakai platform, pilih yang lain")
     return nama
@@ -30,7 +32,7 @@ def cek_env(env: dict[str, str]) -> dict[str, str]:
     return env
 
 
-AppName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,28}[a-z0-9]$"), AfterValidator(cek_nama)]
+AppName = Annotated[str, AfterValidator(cek_nama)]
 UserName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,38}$")]
 Repo = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")]
 Branch = Annotated[str, Field(pattern=r"^[A-Za-z0-9._/-]{1,100}$")]
