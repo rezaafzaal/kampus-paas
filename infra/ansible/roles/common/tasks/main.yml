@@ -4,6 +4,7 @@
     update_cache: true
     cache_valid_time: 3600
     upgrade: safe
+  tags: upgrade
 
 - name: Pasang unattended-upgrades
   ansible.builtin.apt:

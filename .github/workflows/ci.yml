@@ -26,3 +26,35 @@ jobs:
       - run: terraform fmt -check -diff
       - run: terraform init -backend=false
       - run: terraform validate
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Lint
+        working-directory: infra/ansible
+        run: uvx --with ansible-core ansible-lint --offline --profile production site.yml
+
+      # Runner GitHub juga Ubuntu 24.04, jadi bisa pura-pura jadi VM-nya.
+      - name: Jalankan playbook ke runner ini
+        working-directory: infra/ansible
+        run: |
+          ip=$(hostname -I | cut -d' ' -f1)
+          cat > inventory.yml <<INV
+          k3s:
+            hosts:
+              kampus-node0:
+                ansible_connection: local
+                private_ip: $ip
+            vars:
+              public_ip: $ip
+          INV
+          uvx --from ansible-core ansible-playbook site.yml --skip-tags upgrade
+      - name: Cluster-nya beneran jalan?
+        run: |
+          export KUBECONFIG=infra/ansible/kubeconfig
+          kubectl get nodes -o wide
+          kubectl -n kube-system wait --for=condition=Available deploy/coredns --timeout=180s
