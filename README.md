@@ -74,9 +74,10 @@ Isolasinya masih per namespace dengan kernel yang sama, jadi platform ini cuma u
 
 Rencana lengkapnya di [docs/PRD.md](docs/PRD.md).
 
-- [x] Tahap 1: Terraform, k3s, Argo CD
-- [x] Tahap 2: API, CLI, HTTPS, batas resource
-- [ ] Dipasang di Azure dan dicoba tiga orang lain
+- [x] Kode tahap 1: Terraform, k3s, Argo CD
+- [x] Kode tahap 2: API, CLI, HTTPS, batas resource
+- [ ] Dipasang di Azure
+- [ ] Dicoba tiga orang lain
 - [ ] Tahap 3: secret, database, log
 - [ ] Tahap 4: preview per PR, canary
 - [ ] Tahap 5: uji node mati
