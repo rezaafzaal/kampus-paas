@@ -42,6 +42,7 @@ spec:
     - git:
         repoURL: {{ .Values.tenants.repoURL }}
         revision: {{ .Values.tenants.revision }}
+        requeueAfterSeconds: 60 # cadangan kalau webhook dari API gagal
         files:
           - path: apps/*/app.yaml
   template:

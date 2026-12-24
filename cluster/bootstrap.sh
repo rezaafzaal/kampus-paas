@@ -13,4 +13,9 @@ helm upgrade --install argocd argo-cd \
   --values argocd-values.yaml \
   --wait --timeout 10m
 
+# Kalau controller ini nyala sebelum argocd-server membuat server.secretkey,
+# webhook-nya tidak pernah aktif dan aplikasi baru telat sampai 3 menit.
+kubectl -n argocd rollout restart deploy/argocd-applicationset-controller
+kubectl -n argocd rollout status deploy/argocd-applicationset-controller --timeout=3m
+
 kubectl apply -f "root-$env.yaml"
