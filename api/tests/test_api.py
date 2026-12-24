@@ -19,13 +19,13 @@ class Klien:
 
     def __call__(self, method, path, **json):
         headers = {"Authorization": f"Bearer {self.token}"}
-        return self.http.request(method, path, headers=headers, json=json or None)
+        return self.http.request(method, path, headers=headers, json=json)
 
 
 @pytest.fixture
-def http(store):
+def http(store, github):
     settings = Settings(admin_token_sha256=hash_token(ADMIN), app_url="https://{name}.contoh.id", max_apps=2)
-    with TestClient(create_app(settings, store)) as client:
+    with TestClient(create_app(settings, store, github)) as client:
         yield client
 
 
@@ -122,6 +122,66 @@ def test_hapus(budi):
     budi("POST", "/v1/apps", name="hello", repo="budi/hello")
     assert budi("DELETE", "/v1/apps/hello").status_code == 204
     assert budi("GET", "/v1/apps/hello").status_code == 404
+
+
+def image(huruf, repo="budi/hello"):
+    return f"ghcr.io/{repo}@sha256:" + huruf * 64
+
+
+@pytest.fixture
+def hello(budi):
+    budi("POST", "/v1/apps", name="hello", repo="budi/Hello")
+
+
+@pytest.fixture
+def actions(http, token_github):
+    """Klien yang login sebagai workflow GitHub Actions."""
+    return lambda **claims: Klien(http, token_github(**claims))
+
+
+def test_deploy_dari_actions(hello, actions, budi, store):
+    r = actions()("POST", "/v1/apps/hello/deploys", image=image("a"), commit="c0ffee1")
+    assert r.status_code == 202
+    assert r.json() == {"release": 1, "url": "https://hello.contoh.id"}
+    app = store.app("hello")
+    assert app.image == image("a")
+    assert app.repo_id == 123
+    assert budi("GET", "/v1/apps/hello").json()["release"] == 1
+
+
+def test_deploy_ditolak(hello, actions, budi):
+    kirim = {"image": image("a"), "commit": "c0ffee1"}
+    assert actions(repository="jahat/hello")("POST", "/v1/apps/hello/deploys", **kirim).status_code == 403
+    assert actions(ref="refs/heads/dev")("POST", "/v1/apps/hello/deploys", **kirim).status_code == 403
+    assert budi("POST", "/v1/apps/hello/deploys", **kirim).status_code == 403
+    assert actions()("POST", "/v1/apps/lain/deploys", **kirim).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "gambar",
+    [image("a", "jahat/hello"), image("a", "budi/hello-palsu"), "ghcr.io/budi/hello:latest", "docker.io/budi/hello"],
+)
+def test_image_harus_dari_repo_sendiri(hello, actions, gambar):
+    r = actions()("POST", "/v1/apps/hello/deploys", image=gambar, commit="c0ffee1")
+    assert r.status_code == 422
+
+
+def test_rollback(hello, actions, budi, store):
+    for huruf in "abc":
+        actions()("POST", "/v1/apps/hello/deploys", image=image(huruf), commit="c0ffee1")
+    assert budi("POST", "/v1/apps/hello/rollback").json()["release"] == 4
+    assert store.app("hello").image == image("b")
+    assert budi("POST", "/v1/apps/hello/rollback", to=1).json()["release"] == 5
+    assert store.app("hello").image == image("a")
+    riwayat = budi("GET", "/v1/apps/hello/releases").json()
+    assert [r["number"] for r in riwayat] == [5, 4, 3, 2, 1]
+    assert riwayat[0]["by"] == "budi"
+
+
+def test_rollback_tanpa_rilis_lama(hello, actions, budi):
+    assert budi("POST", "/v1/apps/hello/rollback").status_code == 409
+    actions()("POST", "/v1/apps/hello/deploys", image=image("a"), commit="c0ffee1")
+    assert budi("POST", "/v1/apps/hello/rollback").status_code == 409
 
 
 def test_plan_sama_dengan_chart():

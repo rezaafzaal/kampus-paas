@@ -1,17 +1,18 @@
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from kampus_api.auth import buat_token, cari_user
-from kampus_api.models import PLANS, App, EditApp, NewApp, NewUser, User
+from kampus_api.auth import Ditolak, GitHubActions, buat_token, cari_user
+from kampus_api.models import PLANS, App, Deploy, EditApp, NewApp, NewUser, Rollback, User
 from kampus_api.settings import Settings
 from kampus_api.store import Store, StoreError
 
 
-def create_app(settings: Settings, store: Store) -> FastAPI:
+def create_app(settings: Settings, store: Store, github: GitHubActions) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         store.refresh()
@@ -22,6 +23,10 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
     @api.exception_handler(StoreError)
     def repo_bermasalah(_: Request, e: StoreError):
         return JSONResponse({"detail": str(e)}, status_code=503)
+
+    @api.exception_handler(Ditolak)
+    def ditolak(_: Request, e: Ditolak):
+        return JSONResponse({"detail": str(e)}, status_code=403)
 
     def token(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]) -> str:
         if not cred:
@@ -159,5 +164,59 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
             return f"{name}: hapus"
 
         store.change(user.name, edit)
+
+    # --- rilis
+
+    @api.post("/v1/apps/{name}/deploys", status_code=202)
+    def deploy(name: str, baru: Deploy, token: Token):
+        """Dipanggil workflow deploy.yml pakai token OIDC. Admin juga boleh."""
+        store.refresh()
+        user = cari_user(token, store.users(), settings.admin_token_sha256)
+        if user and not user.admin:
+            raise HTTPException(403, "deploy lewat GitHub Actions, bukan pakai token user")
+        claims = None if user else github.verify(token)
+        rilis = None
+
+        def edit():
+            nonlocal rilis
+            app = ambil(name)
+            if claims:
+                github.cek_deploy(claims, app)
+                app.repo_id = int(claims["repository_id"])
+            nama_image = baru.image.split("@")[0]
+            boleh = f"{settings.registry}/{app.repo.lower()}"
+            if nama_image != boleh and not nama_image.startswith(boleh + "/"):
+                raise HTTPException(422, f"image harus dari {boleh}")
+            oleh = user.name if user else "github-actions"
+            rilis = app.rilis(baru.image, baru.commit, oleh, datetime.now(UTC))
+            store.save_app(app)
+            return f"{name}: rilis v{rilis.number} ({baru.commit[:7]})"
+
+        store.change(user.name if user else "github-actions", edit)
+        return {"release": rilis.number, "url": settings.app_url.format(name=name)}
+
+    @api.get("/v1/apps/{name}/releases")
+    def riwayat(name: str, user: Login):
+        return [r.model_dump(mode="json", by_alias=True) for r in milik(name, user).releases]
+
+    @api.post("/v1/apps/{name}/rollback", status_code=202)
+    def rollback(name: str, tujuan: Rollback, user: Login):
+        rilis = None
+
+        def edit():
+            nonlocal rilis
+            app = milik(name, user)
+            pilihan = [r for r in app.releases if r.image != app.image]
+            if tujuan.to:
+                pilihan = [r for r in pilihan if r.number == tujuan.to]
+            if not pilihan:
+                raise HTTPException(409, "tidak ada rilis lain yang bisa dipakai")
+            lama = pilihan[0]
+            rilis = app.rilis(lama.image, lama.commit, user.name, datetime.now(UTC))
+            store.save_app(app)
+            return f"{name}: rollback ke v{lama.number}, jadi v{rilis.number}"
+
+        store.change(user.name, edit)
+        return {"release": rilis.number, "url": settings.app_url.format(name=name)}
 
     return api

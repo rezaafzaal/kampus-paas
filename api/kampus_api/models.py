@@ -76,6 +76,15 @@ class EditApp(Model):
     env: dict[EnvName, EnvValue | None] = {}  # null = hapus
 
 
+class Deploy(Model):
+    image: Image
+    commit: Annotated[str, Field(pattern=r"^[a-f0-9]{7,40}$")]
+
+
+class Rollback(Model):
+    to: int | None = None
+
+
 class NewUser(Model):
     name: UserName
 
