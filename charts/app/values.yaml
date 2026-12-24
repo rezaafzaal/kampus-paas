@@ -1,0 +1,24 @@
+# Bagian ini ditulis API ke repo tenants (apps/<nama>/app.yaml)
+name: ""
+owner: ""
+image: ""        # wajib pakai digest: ghcr.io/user/repo@sha256:...
+port: 8080
+healthPath: /
+replicas: 1
+plan: nano
+env: {}
+
+# CPU dalam millicore, memori dalam Mi
+plans:
+  nano:
+    cpu: 50
+    memory: 96
+    cpuLimit: 250
+    memoryLimit: 256
+    maxReplicas: 1
+  small:
+    cpu: 100
+    memory: 192
+    cpuLimit: 500
+    memoryLimit: 512
+    maxReplicas: 2
