@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform
+description: Semua yang dipasang di cluster selain aplikasi mahasiswa
+type: application
+version: 0.1.0

@@ -1,0 +1,9 @@
+repoURL: https://github.com/rezaafzaal/kampus-paas
+revision: main
+
+certManager:
+  version: v1.22.0
+
+tls:
+  issuer: selfsigned # atau letsencrypt
+  email: ""
