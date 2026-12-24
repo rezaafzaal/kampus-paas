@@ -1,0 +1,6 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# IP rumah/kampus kamu, cek di https://ifconfig.me
+admin_cidr = "180.1.2.3/32"
+
+# location  = "southeastasia"
