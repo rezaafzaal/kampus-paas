@@ -1,0 +1,11 @@
+# Yang asli dibuat dari terraform:
+#   terraform output -raw inventory > ../ansible/inventory.yml
+k3s:
+  hosts:
+    kampus-node0:
+      ansible_host: 20.1.2.3
+      ansible_port: 22
+      private_ip: 10.10.1.10
+  vars:
+    ansible_user: azureuser
+    public_ip: 20.1.2.3

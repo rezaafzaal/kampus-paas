@@ -1,0 +1,6 @@
+---
+- name: Siapkan VM
+  hosts: k3s
+  become: true
+  roles:
+    - common

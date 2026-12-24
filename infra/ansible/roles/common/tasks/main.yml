@@ -1,0 +1,33 @@
+---
+- name: Update paket
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+
+- name: Pasang unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: Matikan login SSH pakai password dan root
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-kampus.conf
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart ssh
+
+- name: Naikkan batas inotify, pod banyak suka kehabisan
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-kampus.conf
+    content: |
+      fs.inotify.max_user_instances = 512
+      fs.inotify.max_user_watches = 524288
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Muat ulang sysctl
