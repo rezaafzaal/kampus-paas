@@ -70,6 +70,18 @@ Semua aplikasi jalan di cluster yang sama, jadi batasnya dibuat dari awal:
 
 Isolasinya masih per namespace dengan kernel yang sama, jadi platform ini cuma untuk orang yang dikenal admin.
 
+## Hasil uji
+
+Tiap push ke `main`, platformnya dipasang dari nol di k3d lalu diuji: deploy pakai token OIDC asli, ganti versi, rollback, isolasi jaringan, dan sertifikat. Angka dari run 25 Desember 2026, dihitung sejak API menerima deploy (belum termasuk build image):
+
+| Yang diuji | Hasil |
+| --- | --- |
+| Deploy pertama sampai online | 11 detik |
+| Ganti versi | 10 detik, 83 request selama pergantian dan tidak ada yang gagal |
+| Rollback | 7 detik |
+
+Masalah yang ketemu selama uji ada di [docs/catatan.md](docs/catatan.md).
+
 ## Status
 
 Rencana lengkapnya di [docs/PRD.md](docs/PRD.md).
